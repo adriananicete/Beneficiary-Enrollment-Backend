@@ -61,8 +61,8 @@ export const getEmployeeClassifications = async (req, res, next) => {
   }
 };
 
-// What the public employer list may show, named field by field. This route
-// needs no account. It used to return the procedure's rows as they came, so a
+// What the employer list may show, named field by field. This route needs no
+// account, only the invitation token. It used to return the procedure's rows as they came, so a
 // column added to usp_sel_employers would have gone straight to anybody who
 // asked. bes.employers gained send_coc_email on 2026-10-06 (DBA request 19).
 // The procedure names its columns, so it did not leak, but that was the
@@ -77,8 +77,12 @@ export const publicEmployer = (row) => ({
 
 export const getEmployers = async (req, res, next) => {
   try {
+    const { token } = req.query;
+    if(!token) throw new AppError('Token is required', 400);
+    if(!isInvitationToken(token)) throw new AppError('Invitation not found', 404);
+
     const pool = await getPool();
-    const employers = await ReferenceModel.getEmployers(pool);
+    const employers = await EnrollmentService.getEmployersForInvitation(pool, token);
 
     return res.status(200).json({
       success: true,

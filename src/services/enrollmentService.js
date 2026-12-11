@@ -42,6 +42,13 @@ const openInvitation = async (pool, token) => {
   return invitation;
 };
 
+const getEmployersForInvitation = async (pool, token) => {
+  const invitation = await openInvitation(pool, token);
+  const employers = await ReferenceModel.getEmployers(pool);
+
+  return employers.filter((row) => String(row.employer_id) === String(invitation.employer_id));
+};
+
 // The class and the affiliate the employee is enrolled under. HR assigns both
 // on the invitation (branch 6 of the onboarding effort), so the form's values
 // are ignored, not compared, the same rule as the company and the email.
@@ -386,6 +393,7 @@ const getFullEnrollmentDetails = async (pool, clientId) => {
 
 export default {
   openInvitation,
+  getEmployersForInvitation,
   createEnrollment,
   getFullEnrollmentDetails,
 };

@@ -514,3 +514,80 @@ describe("enrollmentService — the login prefix", async () => {
     assert.throws(() => loginUsernameOf({}, "X"), (error) => error.statusCode === 409);
   });
 });
+
+// GET /enrollment/employers since the 2026-12-08 VAPT (finding F-02): it used
+// to list every active company to anybody. Now it lists the invitation's own
+// company and no other, so a link shows nothing about the other partners.
+describe("enrollmentService — the invitation's company for the employer dropdown", () => {
+  const ACTIVE = [
+    { employer_id: "1", company_code: "COFORGE", company_name: "Coforge", status: "A" },
+    { employer_id: "2", company_code: "HCL", company_name: "HCL", status: "A" },
+  ];
+
+  const listFor = (invitation, employers = ACTIVE) => {
+    const { pool, calls } = fakePool({
+      [TOKEN]: invitation === null ? [] : [invitation],
+      [EMPLOYERS]: employers,
+    });
+
+    return { calls, result: EnrollmentService.getEmployersForInvitation(pool, "a".repeat(64)) };
+  };
+
+  // The whole point of the change: one company, the invitation's.
+  test("lists the invitation's company and no other", async () => {
+    const { result } = listFor(validInvitation({ employer_id: "2" }));
+
+    assert.deepEqual(await result, [ACTIVE[1]]);
+  });
+
+  // bigint ids arrive as strings from one procedure and may arrive as numbers
+  // from another; a strict comparison would list nothing.
+  test("matches the company when the invitation's id is a number and the list's a string", async () => {
+    const { result } = listFor(validInvitation({ employer_id: 1 }));
+
+    assert.deepEqual(await result, [ACTIVE[0]]);
+  });
+
+  // The list is the active one, the same the submit checks against. A company
+  // that was deactivated lists nothing, and the submit refuses it anyway.
+  test("lists nothing when the invitation's company is not active", async () => {
+    const { result } = listFor(validInvitation({ employer_id: 3 }));
+
+    assert.deepEqual(await result, []);
+  });
+
+  // The same refusals as the submit and the class list, so the dropdown cannot
+  // show a company for a link the submit would refuse.
+  test("a token that matches nothing is 404, and no company is read", async () => {
+    const { calls, result } = listFor(null);
+
+    await assert.rejects(
+      () => result,
+      (error) => error.statusCode === 404 && error.message === "Invitation not found",
+    );
+    assert.ok(!calls.some((call) => call.procedure === EMPLOYERS));
+  });
+
+  test("an expired invitation is 410, and no company is read", async () => {
+    const { calls, result } = listFor(validInvitation({ is_valid: 0 }));
+
+    await assert.rejects(() => result, (error) => error.statusCode === 410);
+    assert.ok(!calls.some((call) => call.procedure === EMPLOYERS));
+  });
+
+  test("a used invitation is 409, and no company is read", async () => {
+    const { calls, result } = listFor(validInvitation({ is_enrolled: 1 }));
+
+    await assert.rejects(() => result, (error) => error.statusCode === 409);
+    assert.ok(!calls.some((call) => call.procedure === EMPLOYERS));
+  });
+
+  // Active companies only: the procedure is asked without include_inactive,
+  // as the submit asks it.
+  test("asks for the active companies only", async () => {
+    const { calls, result } = listFor(validInvitation({ employer_id: 1 }));
+    await result;
+
+    assert.equal(inputsFor(calls, EMPLOYERS).include_inactive, false);
+  });
+});

@@ -2,6 +2,7 @@ import express from 'express';
 import { getBarangaysByCity, getCitiesByProvince, getEmployeeClassifications, getEmployers, getInvitationByToken, getProvincesByRegion, getRegions, submitEnrollment } from '../controllers/enrollmentController.js';
 import { validateEnrollment } from '../middlewares/validateEnrollment.js';
 import { enrollmentTokenLimiter, mediumLimiter, referenceLimiter } from '../middlewares/rateLimiter.js';
+import { allowInvitationOrSession } from '../middlewares/allowInvitationOrSession.js';
 
 const router = express.Router();
 
@@ -14,10 +15,10 @@ router.get('/invitation', mediumLimiter, enrollmentTokenLimiter, getInvitationBy
 // filling the dropdowns never uses up the budget for submitting.
 router.get('/classifications', referenceLimiter, getEmployeeClassifications);
 router.get('/employers', referenceLimiter, getEmployers);
-router.get('/regions', referenceLimiter, getRegions);
-router.get('/regions/:region_code/provinces', referenceLimiter, getProvincesByRegion);
-router.get('/provinces/:province_code/cities', referenceLimiter, getCitiesByProvince);
-router.get('/cities/:city_code/barangays', referenceLimiter, getBarangaysByCity)
+router.get('/regions', referenceLimiter, allowInvitationOrSession, getRegions);
+router.get('/regions/:region_code/provinces', referenceLimiter, allowInvitationOrSession, getProvincesByRegion);
+router.get('/provinces/:province_code/cities', referenceLimiter, allowInvitationOrSession, getCitiesByProvince);
+router.get('/cities/:city_code/barangays', referenceLimiter, allowInvitationOrSession, getBarangaysByCity)
 router.post('/submit', mediumLimiter, enrollmentTokenLimiter, validateEnrollment, submitEnrollment);
 
 export default router;

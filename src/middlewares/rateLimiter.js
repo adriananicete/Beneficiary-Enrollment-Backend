@@ -176,8 +176,10 @@ export const enrollmentTokenLimiter = rateLimit({
 });
 
 // The six reference routes behind the enrollment form: classifications,
-// employers, and the region → province → city → barangay cascade. Public, and
-// until 2026-10-06 they had no limit at all, which a pentest reports.
+// employers, and the region → province → city → barangay cascade. Until
+// 2026-10-06 they had no limit at all, which a pentest reports. Since the
+// 2026-12-08 VAPT none answers an anonymous caller: the first two need the
+// invitation token, the cascade the token or a session.
 //
 // Volumetric only, like mediumLimiter, and sized the same way: a full
 // invitation upload, every employee filling the form the same hour from one
@@ -186,8 +188,8 @@ export const enrollmentTokenLimiter = rateLimit({
 // change request form, which uses the same cascade. That figure is an
 // estimate, not a measurement of the frontend, so it lives in one constant.
 //
-// Not keyed on anything but the address: these routes carry no session, and
-// only the classification list carries a token (since DBA request 23). It
+// Not keyed on anything but the address, and it runs before the token or
+// session check, so a flood is cut off before it reaches the database. It
 // stays on this shared budget alone, as branch 1 of the onboarding design has
 // it, and not on the per-invitation one the submit uses.
 export const REFERENCE_CALLS_PER_FORM = 20;
